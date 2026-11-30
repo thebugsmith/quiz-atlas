@@ -31,14 +31,15 @@ export function ReportQuestion({
   const [reason, setReason] = useState<(typeof reasons)[number]["value"]>("incorrect_answer");
   const [details, setDetails] = useState("");
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  // The thank-you belongs to the version that was sent. This component is reused when the
+  // player moves to the next question, so a plain boolean would follow them there.
+  const [reported, setReported] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
-    setMessage(null);
 
     const response = await fetch("/api/reports", {
       method: "POST",
@@ -66,7 +67,7 @@ export function ReportQuestion({
       return;
     }
 
-    setMessage("Thanks. The moderators will look at this version.");
+    setReported(questionVersionId);
     setDetails("");
     setOpen(false);
   }
@@ -82,9 +83,9 @@ export function ReportQuestion({
           <Flag className="size-3.5" aria-hidden="true" />
           Report a problem with this question
         </button>
-        {message ? (
+        {reported === questionVersionId ? (
           <p className="text-success mt-1 text-xs" role="status">
-            {message}
+            Thanks. The moderators will look at this version.
           </p>
         ) : null}
       </div>

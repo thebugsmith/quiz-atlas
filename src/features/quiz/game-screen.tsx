@@ -839,7 +839,11 @@ export function GameScreen({ attemptId }: { attemptId: string }) {
         ) : null}
 
         {question.question_version_id ? (
-          <ReportQuestion questionVersionId={question.question_version_id} attemptId={attempt.id} />
+          <ReportQuestion
+            key={question.question_version_id}
+            questionVersionId={question.question_version_id}
+            attemptId={attempt.id}
+          />
         ) : null}
       </article>
 
