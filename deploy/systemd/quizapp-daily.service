@@ -1,0 +1,14 @@
+# Installed on the app host as /etc/systemd/system/quizapp-daily.service.
+# The daily set is keyed to the IST date, so it must exist before the first visitor after
+# 00:00 IST asks for it. Running this at 18:30 UTC prepares today and the next two days.
+[Unit]
+Description=Pre-create Quiz Atlas daily challenges (midnight IST)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+WorkingDirectory=/home/ubuntu/quizapp
+Environment=PATH=/home/ubuntu/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/ubuntu/.local/bin/pnpm daily:prepare --days 3

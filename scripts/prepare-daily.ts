@@ -1,6 +1,6 @@
 /**
- * Pre-creates daily challenges so a midnight crossing never has to build a set while
- * a player is waiting.
+ * Pre-creates daily challenges so the midnight IST crossing never has to build a set while
+ * a player is waiting. Dates are IST, the day the challenge belongs to.
  *
  *   pnpm daily:prepare            # today + the next 2 days
  *   pnpm daily:prepare --days 7
@@ -31,7 +31,7 @@ async function main() {
     for (let offset = 0; offset < days; offset += 1) {
       const { rows } = await pool.query<{ date: string; id: string; count: string }>(
         `select c.challenge_date::text as date, c.id::text as id, c.question_count::text as count
-           from public.game_ensure_daily_challenge((now() at time zone 'utc')::date + $1::int) c`,
+           from public.game_ensure_daily_challenge(public.game_ist_today() + $1::int) c`,
         [offset],
       );
       const row = rows[0];

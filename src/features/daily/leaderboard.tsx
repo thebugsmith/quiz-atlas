@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { Trophy } from "lucide-react";
 
 type Row = {
   rank: number;
@@ -14,6 +15,7 @@ type Row = {
 type Board = {
   date: string;
   closed: boolean;
+  live: boolean;
   exists: boolean;
   voided: boolean;
   void_reason: string | null;
@@ -25,20 +27,29 @@ type Board = {
   me: { rank: number; score: number; correct_count: number; question_count: number } | null;
 };
 
-function recentDates(count: number) {
-  const today = new Date();
+/** The daily challenge runs on Indian time, so "today" is the IST date, not the browser's. */
+function istToday(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+}
+
+/** The last few challenge dates, newest first, counted back from IST today. */
+function recentDates(count: number): string[] {
+  const [year, month, day] = istToday().split("-").map(Number);
   return Array.from({ length: count }, (_, index) => {
-    const date = new Date(
-      Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - index),
-    );
+    const date = new Date(Date.UTC(year, month - 1, day - index));
     return date.toISOString().slice(0, 10);
   });
 }
 
+const TROPHIES: Record<number, { className: string; label: string }> = {
+  1: { className: "text-[#c9a227]", label: "Gold" },
+  2: { className: "text-[#9aa3af]", label: "Silver" },
+  3: { className: "text-[#b06a3b]", label: "Bronze" },
+};
+
 export function DailyLeaderboard() {
-  // The page renders per request, so "today" is the request's day, not the build's.
   const [dates] = useState(() => recentDates(8));
-  const [date, setDate] = useState(() => recentDates(8)[0]);
+  const [date, setDate] = useState(() => istToday());
   const [page, setPage] = useState(1);
   const [board, setBoard] = useState<Board | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -71,10 +82,11 @@ export function DailyLeaderboard() {
   }, [date, page]);
 
   const lastPage = board ? Math.max(1, Math.ceil(board.total / board.limit)) : 1;
+  const isToday = date === istToday();
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <label htmlFor="board-date" className="mb-1 block text-sm font-medium">
             Challenge date
@@ -90,13 +102,15 @@ export function DailyLeaderboard() {
           >
             {dates.map((value) => (
               <option key={value} value={value}>
-                {value}
+                {value === istToday() ? `${value} (today)` : value}
               </option>
             ))}
           </select>
         </div>
         <p className="text-muted-foreground text-sm">
-          Only completed, ranked attempts for that exact challenge are ranked.
+          {isToday
+            ? "Standings update as players finish. Answers stay hidden until midnight IST."
+            : "Final standings for that challenge."}
         </p>
       </div>
 
@@ -117,13 +131,6 @@ export function DailyLeaderboard() {
         </p>
       ) : null}
 
-      {board && board.exists && !board.closed && !board.voided ? (
-        <p className="text-muted-foreground text-sm">
-          The board opens when this challenge closes (midnight UTC). Your own standing is visible
-          now.
-        </p>
-      ) : null}
-
       {board?.me ? (
         <p className="border-border bg-surface rounded-[var(--radius-card)] border px-4 py-3 text-sm">
           Your position: <strong>#{board.me.rank}</strong> with {board.me.score} points (
@@ -131,76 +138,110 @@ export function DailyLeaderboard() {
         </p>
       ) : null}
 
-      {board && board.rows.length > 0 ? (
+      {board && board.exists && board.rows.length > 0 ? (
         <>
-          <table className="w-full text-sm">
-            <caption className="sr-only">Daily leaderboard for {board.date}</caption>
+          <table className="w-full border-collapse text-sm">
+            <caption className="sr-only">
+              Daily leaderboard for {board.date}: rank, player and score
+            </caption>
             <thead>
-              <tr className="text-muted-foreground border-border border-b text-left text-xs uppercase">
-                <th scope="col" className="py-2 pr-3 font-medium">
+              <tr className="text-muted-foreground border-border border-b text-left text-xs tracking-wide uppercase">
+                <th scope="col" className="w-16 py-2 pr-3 font-medium">
                   Rank
                 </th>
                 <th scope="col" className="py-2 pr-3 font-medium">
                   Player
                 </th>
-                <th scope="col" className="py-2 pr-3 text-right font-medium">
-                  Score
-                </th>
                 <th scope="col" className="py-2 text-right font-medium">
-                  Correct
+                  Score
                 </th>
               </tr>
             </thead>
             <tbody>
-              {board.rows.map((row, index) => (
-                <tr
-                  key={`${row.rank}-${index}`}
-                  className={
-                    row.is_self ? "bg-primary-soft" : "border-border border-b last:border-0"
-                  }
-                >
-                  <td className="py-2.5 pr-3 tabular-nums">{row.rank}</td>
-                  <td className="py-2.5 pr-3">
-                    {row.display_name ?? (
-                      <span className="text-muted-foreground">Hidden player</span>
-                    )}
-                    {row.is_self ? <span className="text-muted-foreground"> (you)</span> : null}
-                  </td>
-                  <td className="py-2.5 pr-3 text-right tabular-nums">{row.score}</td>
-                  <td className="py-2.5 text-right tabular-nums">
-                    {row.correct_count}/{row.question_count}
-                  </td>
-                </tr>
-              ))}
+              {board.rows.map((row, index) => {
+                const trophy = TROPHIES[row.rank];
+                return (
+                  <tr
+                    key={`${row.rank}-${index}`}
+                    className={
+                      row.is_self
+                        ? "bg-primary-soft border-border border-b last:border-0"
+                        : "border-border border-b last:border-0"
+                    }
+                  >
+                    <td className="py-3 pr-3 tabular-nums">
+                      <span className={trophy ? "font-semibold" : ""}>{row.rank}</span>
+                    </td>
+                    <td className="py-3 pr-3">
+                      <span className="flex items-center gap-2">
+                        {trophy ? (
+                          <Trophy
+                            className={`size-4 shrink-0 ${trophy.className}`}
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                        <span className="font-medium">
+                          {row.display_name ?? (
+                            <span className="text-muted-foreground">Hidden player</span>
+                          )}
+                        </span>
+                        {row.is_self ? (
+                          <span className="text-muted-foreground text-xs">(you)</span>
+                        ) : null}
+                      </span>
+                      <span className="text-muted-foreground mt-0.5 block text-xs">
+                        {row.correct_count}/{row.question_count} correct
+                      </span>
+                      {trophy ? <span className="sr-only">{trophy.label} trophy</span> : null}
+                    </td>
+                    <td className="py-3 text-right font-semibold tabular-nums">{row.score}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
 
-          <div className="flex items-center justify-between gap-3">
-            <button
-              type="button"
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-              disabled={page <= 1}
-              className="border-border-strong bg-surface h-9 rounded-[var(--radius-control)] border px-3 text-sm disabled:opacity-50"
-            >
-              Previous
-            </button>
+          {lastPage > 1 ? (
+            <div className="flex items-center justify-between gap-3">
+              <button
+                type="button"
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                disabled={page <= 1}
+                className="border-border-strong bg-surface h-9 rounded-[var(--radius-control)] border px-3 text-sm disabled:opacity-50"
+              >
+                Previous
+              </button>
+              <p className="text-muted-foreground text-xs">
+                Page {page} of {lastPage} · {board.total} ranked attempt
+                {board.total === 1 ? "" : "s"}
+              </p>
+              <button
+                type="button"
+                onClick={() => setPage((current) => Math.min(lastPage, current + 1))}
+                disabled={page >= lastPage}
+                className="border-border-strong bg-surface h-9 rounded-[var(--radius-control)] border px-3 text-sm disabled:opacity-50"
+              >
+                Next
+              </button>
+            </div>
+          ) : (
             <p className="text-muted-foreground text-xs">
-              Page {page} of {lastPage} · {board.total} ranked attempt
-              {board.total === 1 ? "" : "s"}
+              {board.total} ranked attempt{board.total === 1 ? "" : "s"}
+              {isToday ? " so far today" : ""}.
             </p>
-            <button
-              type="button"
-              onClick={() => setPage((current) => Math.min(lastPage, current + 1))}
-              disabled={page >= lastPage}
-              className="border-border-strong bg-surface h-9 rounded-[var(--radius-control)] border px-3 text-sm disabled:opacity-50"
-            >
-              Next
-            </button>
-          </div>
+          )}
           <button type="button" onClick={() => void load()} className="sr-only">
             Refresh
           </button>
         </>
+      ) : null}
+
+      {board && board.exists && board.rows.length === 0 && !board.voided ? (
+        <p className="text-muted-foreground text-sm">
+          {isToday
+            ? "Nobody has finished today's challenge yet. Finish it to take the top spot."
+            : "Nobody finished that challenge."}
+        </p>
       ) : null}
     </div>
   );

@@ -1,0 +1,12 @@
+# Installed on the app host as /etc/systemd/system/quizapp-daily.timer.
+# 18:30 UTC is exactly 00:00 IST; India has no daylight saving, so this never drifts.
+[Unit]
+Description=Prepare daily challenges at 00:00 IST (18:30 UTC)
+
+[Timer]
+OnCalendar=*-*-* 18:30:00 UTC
+Persistent=true
+Unit=quizapp-daily.service
+
+[Install]
+WantedBy=timers.target

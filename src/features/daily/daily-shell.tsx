@@ -121,9 +121,9 @@ export function DailyShell() {
       <div className="flex flex-wrap items-center gap-2">
         <CalendarClock className="text-primary size-5" aria-hidden="true" />
         <h2 className="text-lg font-semibold tracking-tight">
-          {new Date(`${status.date}T00:00:00Z`).toLocaleDateString(undefined, {
+          {new Date(`${status.date}T00:00:00+05:30`).toLocaleDateString(undefined, {
             dateStyle: "long",
-            timeZone: "UTC",
+            timeZone: "Asia/Kolkata",
           })}
         </h2>
         <Badge tone={status.closed ? "neutral" : "success"}>
@@ -133,7 +133,7 @@ export function DailyShell() {
 
       <p className="text-muted-foreground mt-2 text-[15px]">
         {status.question_count} questions, the same set and order for everyone. The window closes at{" "}
-        {closesLocal} your time (midnight UTC).
+        {closesLocal} your time (midnight IST).
       </p>
 
       {!attempt ? (
@@ -191,7 +191,7 @@ export function DailyShell() {
           </div>
           {!status.can_start_ranked ? (
             <p className="text-muted-foreground mt-3 text-xs">
-              Your ranked slot for today is used. Tomorrow&rsquo;s set opens at midnight UTC.
+              Your ranked slot for today is used. Tomorrow&rsquo;s set opens at midnight IST.
             </p>
           ) : null}
         </>
