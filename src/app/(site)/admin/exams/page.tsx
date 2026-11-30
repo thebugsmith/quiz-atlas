@@ -12,7 +12,7 @@ export const instant = false;
 export default function AdminExamsPage() {
   return (
     <Container>
-      <header className="mb-6">
+      <header className="page-heading">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Exam papers</h1>
         <p className="text-muted-foreground mt-1.5 max-w-prose text-[15px]">
           Publication is gated on a complete key and a rule version. A key amendment creates a new

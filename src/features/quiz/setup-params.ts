@@ -5,7 +5,7 @@ export type Difficulty = (typeof difficultyValues)[number];
 
 export const countSchema = z.coerce.number().int().min(5).max(50);
 
-export type SetupMode = "classic" | "time-rush" | "practice";
+export type SetupMode = "classic" | "time-rush" | "practice" | "survival";
 export type PracticeSource = "topics" | "bookmarks" | "missed";
 
 export type SetupParams = {
@@ -14,6 +14,7 @@ export type SetupParams = {
   count: number | null;
   mode: SetupMode;
   source: PracticeSource;
+  durationSeconds: 30 | 60 | 120;
   quick: boolean;
   problems: string[];
 };
@@ -59,12 +60,12 @@ export function parseSetupParams(params: RawParams): SetupParams {
   const rawMode = first(params.mode).toLowerCase();
   let mode: SetupMode = "classic";
   if (rawMode) {
-    if (rawMode === "classic" || rawMode === "practice") {
+    if (rawMode === "classic" || rawMode === "practice" || rawMode === "survival") {
       mode = rawMode;
     } else if (rawMode === "time-rush" || rawMode === "time_rush") {
       mode = "time-rush";
     } else {
-      problems.push(`mode "${rawMode}" is not one of classic, time_rush, practice`);
+      problems.push(`mode "${rawMode}" is not one of classic, time_rush, practice, survival`);
     }
   }
 
@@ -78,7 +79,14 @@ export function parseSetupParams(params: RawParams): SetupParams {
     }
   }
 
+  const rawDuration = first(params.duration);
+  const duration = Number(rawDuration || 60);
+  const durationSeconds = duration === 30 || duration === 60 || duration === 120 ? duration : 60;
+  if (rawDuration && ![30, 60, 120].includes(duration))
+    problems.push("duration must be 30, 60 or 120 seconds");
+
   return {
+    durationSeconds,
     topics,
     difficulty,
     count,
@@ -96,6 +104,7 @@ export function buildSetupQuery(setup: {
   count: number;
   mode?: SetupMode;
   source?: PracticeSource;
+  durationSeconds?: 30 | 60 | 120;
 }) {
   const query = new URLSearchParams();
   if (setup.topics.length > 0) query.set("topics", setup.topics.join(","));
@@ -103,6 +112,8 @@ export function buildSetupQuery(setup: {
   if (setup.count !== 10) query.set("count", String(setup.count));
   if (setup.mode && setup.mode !== "classic") query.set("mode", setup.mode);
   if (setup.source && setup.source !== "topics") query.set("source", setup.source);
+  if (setup.mode === "time-rush" && setup.durationSeconds)
+    query.set("duration", String(setup.durationSeconds));
   const qs = query.toString();
   return qs ? `?${qs}` : "";
 }

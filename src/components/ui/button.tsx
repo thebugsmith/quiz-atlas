@@ -6,15 +6,15 @@ type Variant = "primary" | "secondary" | "ghost" | "quiet";
 type Size = "sm" | "md" | "lg";
 
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] font-medium text-center whitespace-normal " +
-  "transition-colors duration-150 " +
+  "atlas-button inline-flex items-center justify-center gap-2 rounded-[var(--radius-control)] font-semibold text-center whitespace-normal " +
+  "transition-[background-color,transform,box-shadow] duration-150 " +
   "disabled:cursor-not-allowed disabled:border disabled:border-border disabled:bg-surface-muted " +
   "disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none " +
   "focus-visible:outline-2 focus-visible:outline-offset-2";
 
 const variants: Record<Variant, string> = {
   primary:
-    "bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-hover shadow-sm",
+    "bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-hover shadow-[0_3px_0_var(--button-shadow)] active:translate-y-0.5 active:shadow-none",
   secondary: "bg-surface text-foreground border border-border-strong hover:bg-surface-muted",
   ghost: "text-foreground hover:bg-surface-muted",
   quiet: "text-muted-foreground hover:text-foreground hover:bg-surface-muted",

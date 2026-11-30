@@ -1,3 +1,5 @@
+import { getServiceClient } from "@/server/supabase";
+import { resumableAttempts } from "@/features/quiz/resume-policy";
 import { createAttemptSchema } from "@/features/quiz/request-schemas";
 import {
   gameJson,
@@ -100,4 +102,21 @@ export async function POST(request: Request) {
   }
 
   return gameJson(data, data.reused ? 200 : 201);
+}
+
+/** Only the verified owner's open summaries. No question text, seeds or answer keys. */
+export async function GET() {
+  const user = await requireUser();
+  if (!user) return unauthenticated();
+  const { data, error } = await getServiceClient()
+    .from("attempts")
+    .select(
+      "id,mode,status,created_at,expires_at,question_count,correct_count,wrong_count,skipped_count",
+    )
+    .eq("owner_id", user.id)
+    .in("status", ["ready", "active"])
+    .order("created_at", { ascending: false })
+    .limit(20);
+  if (error) return gameJson({ error: "attempts_unavailable" }, 500);
+  return gameJson({ attempts: resumableAttempts(data ?? [], Date.now()) });
 }

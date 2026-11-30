@@ -442,7 +442,7 @@ export function ExamWorkspace({ attemptId }: { attemptId: string }) {
   const activeTab = pinnedTab ?? item.section ?? sections[0]?.[0] ?? "";
 
   return (
-    <div className="bg-exam-canvas min-h-dvh">
+    <div className="exam-workspace bg-exam-canvas min-h-dvh">
       <a
         href="#question"
         className="focus:bg-surface sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:shadow"
@@ -598,7 +598,7 @@ export function ExamWorkspace({ attemptId }: { attemptId: string }) {
             </button>
           </div>
 
-          <article className="mt-4">
+          <article className="exam-question-sheet mt-4">
             {item.stimulus ? (
               <div className="mb-4 grid gap-4 lg:grid-cols-2">
                 <div className="border-border bg-background/60 max-h-[28rem] overflow-auto rounded-[var(--radius-control)] border p-4 text-sm leading-relaxed whitespace-pre-line">

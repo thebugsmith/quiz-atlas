@@ -1,64 +1,90 @@
 "use client";
-
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Compass } from "lucide-react";
+import {
+  Compass,
+  House,
+  Shapes,
+  Play,
+  Flag,
+  ChartNoAxesCombined,
+  Bookmark,
+  UserRound,
+  CalendarDays,
+} from "lucide-react";
 import { ThemeToggle } from "@/components/theme/theme-toggle";
 import { MotionToggle } from "@/components/a11y/motion-toggle";
-import { Container } from "@/components/ui/container";
 import { cn } from "@/lib/cn";
-
 const navigation = [
-  { href: "/", label: "Home" },
-  { href: "/topics", label: "Topics" },
-  { href: "/play", label: "Play" },
-  { href: "/exams", label: "Exams" },
-  { href: "/progress", label: "Progress" },
-  { href: "/bookmarks", label: "Bookmarks" },
-  { href: "/account", label: "Account" },
+  { href: "/", label: "Discover", Icon: House },
+  { href: "/topics", label: "Topic atlas", Icon: Shapes },
+  { href: "/play", label: "Play a quiz", Icon: Play },
+  { href: "/daily", label: "Daily challenge", Icon: CalendarDays },
+  { href: "/exams", label: "Exam room", Icon: Flag },
+  { href: "/progress", label: "My progress", Icon: ChartNoAxesCombined },
+  { href: "/bookmarks", label: "Saved questions", Icon: Bookmark },
 ];
-
 export function SiteHeader() {
   const pathname = usePathname();
   return (
-    <header className="border-border bg-background/85 sticky top-0 z-30 border-b backdrop-blur">
-      <Container className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
+    <header className="site-rail">
+      <Link href="/" className="atlas-brand" aria-label="Quiz Atlas home">
+        <span>
+          <Compass size={28} strokeWidth={1.8} aria-hidden="true" />
+        </span>
+        <span>
+          quiz<span className="brand-second">atlas</span>
+          <span className="brand-period">.</span>
+        </span>
+      </Link>
+      <p className="rail-caption eyebrow">LET YOUR MIND WANDER</p>
+      <nav aria-label="Main" className="rail-nav">
+        {navigation.map(({ href, label, Icon }, index) => {
+          const active =
+            href === "/"
+              ? pathname === "/"
+              : pathname === href ||
+                pathname.startsWith(`${href}/`) ||
+                (href === "/exams" && pathname.startsWith("/exam-papers/"));
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={active ? "page" : undefined}
+              className={cn("rail-link", active && "is-active", index === 5 && "rail-divider")}
+            >
+              <Icon size={19} strokeWidth={1.8} aria-hidden="true" />
+              {label}
+            </Link>
+          );
+        })}
+      </nav>
+      <div className="rail-bottom">
+        <div className="rail-note">
+          <span aria-hidden="true">✳</span>
+          <p>
+            You don’t have to know.
+            <br />
+            <strong>That’s why you’re here.</strong>
+          </p>
+        </div>
         <Link
-          href="/"
-          className="inline-flex items-center gap-2 text-[15px] font-semibold tracking-tight"
+          href="/account"
+          className="rail-link account-link"
+          aria-current={pathname === "/account" ? "page" : undefined}
         >
-          <span className="bg-primary text-primary-foreground inline-flex size-8 items-center justify-center rounded-lg">
-            <Compass className="size-4" aria-hidden="true" />
-          </span>
-          Quiz Atlas
+          <UserRound size={19} aria-hidden="true" />
+          <span>My account</span>
         </Link>
-
-        <nav aria-label="Main" className="hidden items-center gap-1 md:flex">
-          {navigation.map((item) => {
-            const active = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors",
-                  active
-                    ? "bg-primary-soft text-primary"
-                    : "text-muted-foreground hover:bg-surface-muted hover:text-foreground",
-                )}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="flex items-center gap-1">
+        <div className="rail-preferences">
+          <span>Make it yours</span>
           <MotionToggle />
           <ThemeToggle />
         </div>
-      </Container>
+      </div>
+      <Link href="/account" className="mobile-account" aria-label="My account">
+        <UserRound size={22} aria-hidden="true" />
+      </Link>
     </header>
   );
 }

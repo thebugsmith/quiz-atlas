@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { NotebookTabs } from "lucide-react";
 import { Container } from "@/components/ui/container";
 import { Card } from "@/components/ui/card";
 import { SectionHeading } from "@/components/ui/section-heading";
@@ -37,14 +37,15 @@ export default async function ExamsPage({ searchParams }: PageProps<"/exams">) {
 
   return (
     <Container className="space-y-6">
-      <div>
+      <div className="page-heading">
+        <p className="eyebrow text-primary mb-3">THE EXAM ROOM</p>
         <SectionHeading
-          title="Exams"
-          description="Previous-year objective papers, marked under each paper's own rules."
+          title="Big goals. Small steps."
+          description="Your next exam starts with today’s practice."
         />
         <p className="text-muted-foreground mt-2 max-w-2xl text-sm">
-          Pick an exam to see its papers by year. Exam practice is separate from the quiz modes: it
-          has its own progress and does not touch your quiz score or the daily leaderboard.
+          Choose an exam, find a paper, and settle in. Practice at your pace or take a timed
+          attempt, with each paper’s own marking rules.
         </p>
       </div>
 
@@ -63,9 +64,10 @@ export default async function ExamsPage({ searchParams }: PageProps<"/exams">) {
 
       {exams.length === 0 ? (
         <Card>
-          <p className="text-sm font-medium">No exams yet</p>
+          <p className="text-sm font-medium">The exam shelves are getting ready.</p>
           <p className="text-muted-foreground mt-1 text-sm">
-            An exam appears once one of its papers has been imported and published.
+            Published papers will appear here. In the meantime, try a topic quiz to keep your mind
+            moving.
           </p>
         </Card>
       ) : (
@@ -73,15 +75,15 @@ export default async function ExamsPage({ searchParams }: PageProps<"/exams">) {
           {exams.map((exam) => (
             <li key={exam.slug}>
               <Link href={`/exams/${exam.slug}`} className="block">
-                <Card className="flex h-full flex-col gap-2 transition-colors hover:border-[var(--color-border-strong)]">
+                <Card className="flex h-full flex-col gap-4 p-6 transition-colors hover:border-[var(--color-border-strong)]">
                   {exam.family ? (
                     <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
                       {familyLabel[exam.family] ?? exam.family}
                     </p>
                   ) : null}
                   <div className="flex items-start justify-between gap-3">
-                    <h2 className="text-[15px] font-semibold tracking-tight">{exam.name}</h2>
-                    <ArrowRight
+                    <h2 className="text-xl font-bold tracking-tight">{exam.name}</h2>
+                    <NotebookTabs
                       className="text-muted-foreground size-4 shrink-0"
                       aria-hidden="true"
                     />

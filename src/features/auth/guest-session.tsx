@@ -20,9 +20,9 @@ export function GuestSessionProvider({ children }: { children: React.ReactNode }
 
   useEffect(() => {
     let cancelled = false;
-    const supabase = getBrowserClient();
 
     async function ensureSession() {
+      const supabase = getBrowserClient();
       // Verify against the auth server: a cookie can outlive the user it refers to
       // (for example after a database reset), and trusting it would leave the page
       // "signed in" as nobody.
@@ -53,7 +53,10 @@ export function GuestSessionProvider({ children }: { children: React.ReactNode }
       });
     }
 
-    void ensureSession();
+    void ensureSession().catch(() => {
+      if (!cancelled)
+        setState({ status: "error", message: "Could not connect. Please reload to try again" });
+    });
     return () => {
       cancelled = true;
     };

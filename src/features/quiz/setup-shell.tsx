@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TopicIcon } from "@/features/topics/topic-icon";
 import { cn } from "@/lib/cn";
+import { useGuestSession } from "@/features/auth/guest-session";
 import { buildSetupQuery } from "./setup-params";
 
 type ModeOption = {
@@ -30,7 +31,7 @@ const modes: ModeOption[] = [
   {
     value: "time-rush",
     name: "Time Rush",
-    description: "Answer as many as you can before the server-owned timer runs out.",
+    description: "Answer as many as you can before the clock runs out.",
     Icon: Timer,
     available: true,
   },
@@ -72,7 +73,8 @@ type SetupShellProps = {
   initialTopics?: string[];
   initialDifficulty?: DifficultyValue;
   initialCount?: number | null;
-  initialMode?: "classic" | "time-rush" | "practice";
+  initialMode?: "classic" | "time-rush" | "practice" | "survival";
+  initialDuration?: 30 | 60 | 120;
   initialSource?: "topics" | "bookmarks" | "missed";
   quick?: boolean;
   problems?: string[];
@@ -89,11 +91,13 @@ export function SetupShell({
   initialDifficulty = "mixed",
   initialCount = null,
   initialMode = "classic",
+  initialDuration = 60,
   initialSource = "topics",
   quick = false,
   problems = [],
 }: SetupShellProps) {
   const router = useRouter();
+  const session = useGuestSession();
   const [topics, setTopics] = useState<TopicSummary[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [resumable, setResumable] = useState<{ id: string; mode: string; answered: number } | null>(
@@ -103,7 +107,7 @@ export function SetupShell({
   const [locked, setLocked] = useState(initialTopics.length > 0);
   const [difficulty, setDifficulty] = useState<DifficultyValue>(initialDifficulty);
   const [mode, setMode] = useState<ModeOption["value"]>(initialMode);
-  const [duration, setDuration] = useState<30 | 60 | 120>(60);
+  const [duration, setDuration] = useState<30 | 60 | 120>(initialDuration);
   const [source, setSource] = useState<"topics" | "bookmarks" | "missed">(initialSource);
   const timed = mode === "time-rush";
   const practising = mode === "practice";
@@ -123,7 +127,10 @@ export function SetupShell({
   useEffect(() => {
     let cancelled = false;
     fetch("/api/topics")
-      .then((response) => response.json())
+      .then((response) => {
+        if (!response.ok) throw new Error("topics unavailable");
+        return response.json();
+      })
       .then((body) => {
         if (cancelled) return;
         const loaded: TopicSummary[] = body.topics ?? [];
@@ -151,6 +158,7 @@ export function SetupShell({
   }, [initialTopics]);
 
   useEffect(() => {
+    if (session.status !== "ready") return;
     // Offer to finish an interrupted quiz instead of silently starting another.
     let cancelled = false;
     fetch("/api/attempts", { cache: "no-store" })
@@ -166,7 +174,7 @@ export function SetupShell({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [session.status]);
 
   const allSelected = selected.length === 0;
   const selectedNames = allSelected
@@ -191,22 +199,31 @@ export function SetupShell({
   // Practice and Time Rush only need a non-empty pool; the server reports the real
   // availability for bookmarks and missed questions when the attempt is created.
   const enoughQuestions =
-    timed || practising || surviving ? available > 0 : countValid && available >= effectiveCount;
-  const canStart = !starting && topics !== null && enoughQuestions;
+    timed || surviving
+      ? available > 0
+      : practising
+        ? countValid && (source !== "topics" || available > 0)
+        : countValid && available >= effectiveCount;
+  const canStart = !starting && session.status === "ready" && topics !== null && enoughQuestions;
 
   // Keep the URL shareable: the address bar always describes the current setup.
   // history.replaceState avoids a server round trip, so the choices stay put.
   useEffect(() => {
     if (quick) return;
     const query = buildSetupQuery({
-      topics: locked ? selected : [],
+      topics: selected,
       difficulty,
       count: countValid ? effectiveCount : 10,
-      mode: mode === "classic" || mode === "time-rush" || mode === "practice" ? mode : "classic",
+      mode: mode === "daily" ? "classic" : mode,
+      durationSeconds: duration,
       source,
     });
     window.history.replaceState(null, "", `/play${query}`);
-  }, [quick, locked, selected, difficulty, countValid, effectiveCount, mode, source]);
+  }, [quick, locked, selected, difficulty, countValid, effectiveCount, mode, source, duration]);
+
+  useEffect(() => {
+    createKey.current = null;
+  }, [mode, source, selected, difficulty, effectiveCount, duration]);
 
   function toggleTopic(slug: string) {
     setSelected((current) =>
@@ -285,16 +302,20 @@ export function SetupShell({
         )}
       >
         {quick ? null : (
-          <div className="space-y-6">
+          <div className="setup-options space-y-5">
             <section aria-labelledby="topics-heading">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <h2 id="topics-heading" className="text-lg font-semibold tracking-tight">
                   Topics
                 </h2>
                 {locked ? (
-                  <Link href="/" className="text-primary text-sm font-medium hover:underline">
-                    Change
-                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setLocked(false)}
+                    className="text-primary text-sm font-medium hover:underline"
+                  >
+                    Change topics
+                  </button>
                 ) : (
                   <button
                     type="button"
@@ -424,7 +445,7 @@ export function SetupShell({
                         disabled={!modeAvailable}
                         aria-pressed={active}
                         className={cn(
-                          "flex h-full w-full flex-col gap-1.5 rounded-[var(--radius-control)] border p-4 text-left transition-colors",
+                          "mode-choice flex h-full w-full flex-col gap-1.5 rounded-[var(--radius-control)] border p-4 text-left transition-colors",
                           active
                             ? "border-primary bg-primary-soft"
                             : "border-border bg-surface hover:border-border-strong",
@@ -564,8 +585,8 @@ export function SetupShell({
           </div>
         )}
 
-        <Card className={quick ? "" : "lg:sticky lg:top-20"}>
-          <h2 className="text-lg font-semibold tracking-tight">Your setup</h2>
+        <Card className="setup-summary">
+          <h2 className="text-lg font-semibold tracking-tight">Your next round</h2>
           {problems.length > 0 ? (
             <div className="border-warning/40 bg-warning-soft mt-3 rounded-[var(--radius-control)] border p-3 text-xs leading-relaxed">
               <p className="font-medium">Some link settings were ignored:</p>
@@ -646,6 +667,14 @@ export function SetupShell({
             </div>
           ) : null}
 
+          {loadError ? (
+            <div className="mt-4 space-y-3" role="alert">
+              <p className="text-danger text-sm">{loadError}</p>
+              <Button variant="secondary" onClick={() => window.location.reload()}>
+                Reload topics
+              </Button>
+            </div>
+          ) : null}
           {startError ? (
             <p className="text-danger mt-3 text-sm" role="alert">
               {startError}
@@ -653,7 +682,11 @@ export function SetupShell({
           ) : null}
 
           <Button className="mt-4 w-full" size="lg" disabled={!canStart} onClick={startQuiz}>
-            {starting ? "Starting…" : "Start quiz"}
+            {starting
+              ? "Starting…"
+              : session.status === "loading"
+                ? "Getting ready…"
+                : "Start quiz"}
           </Button>
           <p className="text-muted-foreground mt-2 text-center text-xs">
             {timed

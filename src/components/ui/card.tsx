@@ -5,7 +5,7 @@ export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
     <div
       className={cn(
-        "border-border bg-surface rounded-[var(--radius-card)] border p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
+        "atlas-card border-border bg-surface rounded-[var(--radius-card)] border p-5 shadow-[0_1px_2px_rgba(15,23,42,0.04)]",
         className,
       )}
       {...props}
@@ -17,8 +17,8 @@ export function CardTitle({ className, ...props }: HTMLAttributes<HTMLHeadingEle
   return <h2 className={cn("text-lg font-semibold tracking-tight", className)} {...props} />;
 }
 
-export function CardBody({ className, ...props }: HTMLAttributes<HTMLParagraphElement>) {
+export function CardBody({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <p className={cn("text-muted-foreground text-sm leading-relaxed", className)} {...props} />
+    <div className={cn("text-muted-foreground text-sm leading-relaxed", className)} {...props} />
   );
 }

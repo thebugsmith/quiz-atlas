@@ -27,14 +27,14 @@ export default async function PlayPage({
 
   return (
     <Container>
-      <header className="mb-6">
+      <header className="page-heading">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          {setup.quick ? "Quick play" : "Set up a quiz"}
+          {setup.quick ? "Quick play" : "Make it your round."}
         </h1>
         <p className="text-muted-foreground mt-1.5 max-w-prose text-[15px]">
           {setup.quick
             ? "Ten mixed questions from every topic. Change the setup if you want something else."
-            : "Nothing here is permanent. You can change any of it before the first question."}
+            : "Pick your topics, find your pace, and make room for a few surprises."}
         </p>
       </header>
       <>
@@ -45,6 +45,7 @@ export default async function PlayPage({
           initialDifficulty={setup.difficulty}
           initialCount={setup.count}
           initialMode={setup.mode}
+          initialDuration={setup.durationSeconds}
           initialSource={setup.source}
           quick={setup.quick}
           problems={setup.problems}

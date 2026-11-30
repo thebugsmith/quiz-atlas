@@ -14,7 +14,7 @@ export const metadata: Metadata = {
 export default function DailyLeaderboardPage() {
   return (
     <Container>
-      <header className="mb-6">
+      <header className="page-heading">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Daily leaderboard</h1>
         <p className="text-muted-foreground mt-1.5 max-w-prose text-[15px]">
           Equal scores share a rank. Abandoned, expired and voided attempts are not listed, and

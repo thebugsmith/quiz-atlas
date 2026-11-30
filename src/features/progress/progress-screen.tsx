@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useGuestSession } from "@/features/auth/guest-session";
 import Link from "next/link";
 import { Flame, Target, Trophy } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -21,10 +22,12 @@ function percent(part: number, whole: number) {
 }
 
 export function ProgressScreen() {
+  const session = useGuestSession();
   const [data, setData] = useState<ProgressPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (session.status !== "ready") return;
     let cancelled = false;
     fetch("/api/progress", { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error("failed"))))
@@ -37,12 +40,12 @@ export function ProgressScreen() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [session.status]);
 
-  if (error) {
+  if (error || session.status === "error") {
     return (
       <p className="text-danger text-sm" role="alert">
-        {error}
+        {error ?? (session.status === "error" ? session.message : "")}
       </p>
     );
   }

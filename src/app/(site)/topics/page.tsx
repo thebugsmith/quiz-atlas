@@ -10,11 +10,12 @@ export const metadata: Metadata = {
 export default function TopicsPage() {
   return (
     <Container>
-      <header className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Topics</h1>
+      <header className="page-heading">
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+          Your curiosity, mapped.
+        </h1>
         <p className="text-muted-foreground mt-1.5 max-w-prose text-[15px]">
-          Every topic is live from the question bank, with its current inventory shown. Pick one to
-          start, or mix them all on the setup screen.
+          Find your favourite subject, try something unexpected, or mix a little of everything.
         </p>
       </header>
       <TopicsBrowser />

@@ -5,12 +5,13 @@ import Link from "next/link";
 import { Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { TopicIcon } from "./topic-icon";
-import { useTopics } from "./use-topics";
+import { Button } from "@/components/ui/button";
+import { useTopicCatalog } from "./use-topics";
 
 /** Searchable topic grid, fed by the live topic list and counts from `/api/topics`. */
 export function TopicsBrowser() {
   const [query, setQuery] = useState("");
-  const topics = useTopics();
+  const { topics, error, retry } = useTopicCatalog();
 
   const results = useMemo(() => {
     const all = topics ?? [];
@@ -40,14 +41,36 @@ export function TopicsBrowser() {
         />
       </div>
 
+      {error ? (
+        <div role="alert" className="mt-6 space-y-3">
+          <p>{error}</p>
+          <Button variant="secondary" onClick={retry}>
+            Try again
+          </Button>
+        </div>
+      ) : null}
       <p className="text-muted-foreground mt-3 text-sm" role="status" aria-live="polite">
-        {results.length} {results.length === 1 ? "topic" : "topics"}
+        {topics === null
+          ? error
+            ? "Topics unavailable"
+            : "Finding your next adventure…"
+          : `${results.length} ${results.length === 1 ? "topic" : "topics"}`}
         {query ? ` matching “${query}”` : ""}
       </p>
 
-      {results.length === 0 ? (
+      {topics === null ? (
+        !error ? (
+          <div className="mt-6 grid grid-cols-2 gap-4" aria-hidden="true">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div key={i} className="bg-surface-muted h-44 animate-pulse rounded-2xl" />
+            ))}
+          </div>
+        ) : null
+      ) : results.length === 0 ? (
         <div className="border-border-strong bg-surface mt-6 rounded-[var(--radius-card)] border border-dashed p-8 text-center">
-          <p className="font-medium">No topics match that search.</p>
+          <p className="font-medium">
+            {query ? "No topics match that search." : "Fresh topics are on their way."}
+          </p>
           <p className="text-muted-foreground mt-1 text-sm">
             Try a shorter word, or browse the full list.
           </p>
@@ -65,11 +88,11 @@ export function TopicsBrowser() {
             <li key={topic.slug}>
               <Link
                 href={`/play?topics=${topic.slug}`}
-                className="border-border bg-surface hover:border-border-strong hover:bg-surface-muted flex h-full flex-col gap-3 rounded-[var(--radius-card)] border p-5 transition-colors"
+                className="format-card border-border bg-surface hover:border-border-strong hover:bg-surface-muted flex h-full flex-col gap-3 rounded-[var(--radius-card)] border p-5 transition-colors"
               >
                 <span className="flex items-center justify-between gap-3">
                   <TopicIcon topic={topic} />
-                  <Badge>Pick in setup</Badge>
+                  <Badge>{topic.available} questions</Badge>
                 </span>
                 <span className="text-base font-medium">{topic.name}</span>
                 <span className="text-muted-foreground text-sm leading-relaxed break-words">

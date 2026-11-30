@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useGuestSession } from "@/features/auth/guest-session";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CalendarClock, Trophy } from "lucide-react";
@@ -27,12 +28,14 @@ type DailyStatus = {
 };
 
 export function DailyShell() {
+  const session = useGuestSession();
   const router = useRouter();
   const [status, setStatus] = useState<DailyStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    if (session.status !== "ready") return;
     let cancelled = false;
 
     async function load(attempt = 0): Promise<void> {
@@ -52,41 +55,49 @@ export function DailyShell() {
       setStatus(await response.json());
     }
 
-    void load();
+    void load().catch(() => {
+      if (!cancelled) setError("Could not reach today’s challenge. Please reload to try again.");
+    });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [session.status]);
 
   async function start() {
     setBusy(true);
     setError(null);
-    const response = await fetch("/api/daily/attempt", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ idempotencyKey: crypto.randomUUID() }),
-    });
-    const body = await response.json().catch(() => null);
-    setBusy(false);
+    try {
+      const response = await fetch("/api/daily/attempt", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ idempotencyKey: crypto.randomUUID() }),
+      });
+      const body = await response.json().catch(() => null);
+      setBusy(false);
 
-    if (!response.ok || !body?.attempt_id) {
-      setError(
-        body?.error === "already_played"
-          ? "This account already used today's ranked attempt."
-          : body?.error === "insufficient_inventory"
-            ? "Today&rsquo;s set could not be built: not enough live questions."
-            : "Could not start today's challenge.",
-      );
-      return;
+      if (!response.ok || !body?.attempt_id) {
+        setError(
+          body?.error === "already_played"
+            ? "This account already used today's ranked attempt."
+            : body?.error === "insufficient_inventory"
+              ? "Today’s set is not ready yet. Please try again later."
+              : "Could not start today's challenge.",
+        );
+        return;
+      }
+
+      router.push(`/quiz/${body.attempt_id}`);
+    } catch {
+      setError("Could not start today’s challenge. Check your connection and try again.");
+    } finally {
+      setBusy(false);
     }
-
-    router.push(`/quiz/${body.attempt_id}`);
   }
 
-  if (error) {
+  if (error || session.status === "error") {
     return (
       <p className="text-danger text-sm" role="alert">
-        {error}
+        {error ?? (session.status === "error" ? session.message : "")}
       </p>
     );
   }
@@ -106,7 +117,7 @@ export function DailyShell() {
   const attempt = status.attempt;
 
   return (
-    <div className="border-border bg-surface rounded-[var(--radius-card)] border p-6">
+    <div className="daily-round-card border-border bg-surface rounded-[var(--radius-card)] border p-6">
       <div className="flex flex-wrap items-center gap-2">
         <CalendarClock className="text-primary size-5" aria-hidden="true" />
         <h2 className="text-lg font-semibold tracking-tight">

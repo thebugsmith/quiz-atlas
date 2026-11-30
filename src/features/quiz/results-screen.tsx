@@ -8,6 +8,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/cn";
+import { replayConfig } from "./replay-config";
+import { buildSetupQuery, type Difficulty, type SetupMode } from "./setup-params";
 import { MatchLists, type MatchBlock } from "@/components/ui/match-lists";
 
 type ReviewOption = { id: number; text: string };
@@ -40,7 +42,13 @@ type AttemptSummary = {
   skipped_count: number;
   answered_count: number;
   accuracy: number;
-  config: { topics?: string[]; difficulty?: string; count?: number };
+  config: {
+    topics?: string[];
+    difficulty?: string;
+    count?: number;
+    source?: "topics" | "bookmarks" | "missed";
+    durationSeconds?: 30 | 60 | 120;
+  };
   rules_version: number;
   started_at: string | null;
   finished_at: string | null;
@@ -60,6 +68,9 @@ export function ResultsScreen({ attemptId }: { attemptId: string }) {
   const [data, setData] = useState<ResultPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [replaying, setReplaying] = useState(false);
+  const [replayError, setReplayError] = useState<string | null>(null);
+  const [filter, setFilter] = useState<"all" | "incorrect" | "correct" | "unanswered">("all");
+  const replayKey = useRef<string | null>(null);
 
   useEffect(() => {
     if (data) headingRef.current?.focus();
@@ -90,16 +101,20 @@ export function ResultsScreen({ attemptId }: { attemptId: string }) {
 
   async function replay() {
     if (!data || replaying) return;
+    if (data.attempt.mode === "daily") {
+      router.push("/daily");
+      return;
+    }
+    setReplayError(null);
+    replayKey.current ??= crypto.randomUUID();
     setReplaying(true);
     try {
       const response = await fetch("/api/attempts", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
-          topics: data.attempt.config.topics ?? ["history"],
-          difficulty: data.attempt.config.difficulty ?? "mixed",
-          count: data.attempt.config.count ?? data.attempt.question_count,
-          idempotencyKey: crypto.randomUUID(),
+          ...replayConfig(data.attempt),
+          idempotencyKey: replayKey.current,
         }),
       });
       const body = await response.json().catch(() => null);
@@ -107,13 +122,13 @@ export function ResultsScreen({ attemptId }: { attemptId: string }) {
         router.push(`/quiz/${body.attempt_id}`);
         return;
       }
-      setError(
+      setReplayError(
         body?.error === "insufficient_inventory"
           ? "Not enough questions remain for that setup. Try a smaller quiz."
           : "Could not start another quiz. Try the setup screen.",
       );
     } catch {
-      setError("Could not reach the server. Try the setup screen.");
+      setReplayError("Could not reach the server. Try the setup screen.");
     } finally {
       setReplaying(false);
     }
@@ -158,11 +173,36 @@ export function ResultsScreen({ attemptId }: { attemptId: string }) {
     ),
   );
 
+  const reviewed = questions.filter(
+    (q) =>
+      filter === "all" ||
+      (filter === "correct"
+        ? q.is_correct
+        : filter === "incorrect"
+          ? q.action === "answer" && !q.is_correct
+          : q.action !== "answer"),
+  );
+  const setupQuery = buildSetupQuery({
+    topics: attempt.config.topics ?? [],
+    difficulty: (attempt.config.difficulty ?? "mixed") as Difficulty,
+    count: attempt.config.count ?? 10,
+    mode: (attempt.mode === "time_rush"
+      ? "time-rush"
+      : attempt.mode === "daily"
+        ? "classic"
+        : attempt.mode) as SetupMode,
+    source: attempt.config.source,
+    durationSeconds: attempt.config.durationSeconds,
+  });
+
   return (
     <div className="mx-auto w-full max-w-[860px] px-4 py-10">
-      <header className="mb-6">
+      <header className="results-heading">
+        <span className="results-emblem" aria-hidden="true">
+          ✳
+        </span>
         <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-          {attempt.mode.replace("_", " ")} · rules v{attempt.rules_version}
+          {attempt.mode.replace("_", " ")} · ROUND RECAP
         </p>
         <h1
           ref={headingRef}
@@ -192,7 +232,7 @@ export function ResultsScreen({ attemptId }: { attemptId: string }) {
         </p>
       </header>
 
-      <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <dl className="results-stats grid grid-cols-2 sm:grid-cols-4">
         {[
           { label: "Score", value: attempt.score },
           { label: "Correct", value: attempt.correct_count },
@@ -249,12 +289,10 @@ export function ResultsScreen({ attemptId }: { attemptId: string }) {
 
       <div className="mt-6 flex flex-wrap gap-3">
         <Button onClick={replay} disabled={replaying}>
-          {replaying ? "Starting…" : "Play again"}
+          {replaying ? "Starting…" : attempt.mode === "daily" ? "Back to daily" : "Play again"}
         </Button>
         <Link
-          href={`/play?topics=${(attempt.config.topics ?? []).join(",")}&difficulty=${
-            attempt.config.difficulty ?? "mixed"
-          }&count=${attempt.config.count ?? attempt.question_count}`}
+          href={`/play${setupQuery}`}
           className="border-border-strong bg-surface inline-flex h-11 items-center rounded-[var(--radius-control)] border px-4 text-[15px] font-medium"
         >
           Change setup
@@ -267,6 +305,11 @@ export function ResultsScreen({ attemptId }: { attemptId: string }) {
         </Link>
       </div>
 
+      {replayError ? (
+        <p role="alert" className="text-danger mt-4">
+          {replayError}
+        </p>
+      ) : null}
       {reveal === "full" && questions.length > 0 ? (
         <section className="mt-10">
           <h2 className="text-lg font-semibold tracking-tight">Answer review</h2>
@@ -274,8 +317,30 @@ export function ResultsScreen({ attemptId }: { attemptId: string }) {
             The questions exactly as you saw them, with the answer that was accepted.
           </p>
 
+          <div className="review-filters" aria-label="Filter answer review">
+            {(
+              [
+                ["all", "All questions"],
+                ["incorrect", "Mistakes"],
+                ["correct", "Correct"],
+                ["unanswered", "Skipped & revealed"],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={filter === value}
+                onClick={() => setFilter(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p role="status" className="text-muted-foreground text-sm">
+            {reviewed.length} questions in this view
+          </p>
           <ol className="mt-4 space-y-3">
-            {questions.map((question) => {
+            {reviewed.map((question) => {
               const skipped = question.action === "skip";
               const unanswered = question.action === null;
               return (

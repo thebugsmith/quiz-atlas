@@ -12,9 +12,9 @@ export function SectionHeading({
   return (
     <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+        <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
         {description ? (
-          <p className="text-muted-foreground mt-1 max-w-prose text-sm">{description}</p>
+          <p className="text-muted-foreground mt-1 max-w-prose text-base">{description}</p>
         ) : null}
       </div>
       {action}

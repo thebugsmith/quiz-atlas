@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function DailyPage() {
   return (
     <Container width="narrow">
-      <header className="mb-6">
+      <header className="page-heading">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Daily Challenge</h1>
         <p className="text-muted-foreground mt-1.5 max-w-prose text-[15px]">
           Everyone answers the same ten questions in the same order. One ranked attempt per account;

@@ -1,7 +1,5 @@
 "use client";
-
-import { useEffect, useState } from "react";
-
+import { useCallback, useEffect, useState } from "react";
 export type PublicTopic = {
   slug: string;
   name: string;
@@ -10,28 +8,34 @@ export type PublicTopic = {
   displayColor: string;
   available: number;
 };
-
-/**
- * Topics and their live question counts come from `/api/topics`, which reads the
- * `content` tables. Nothing about the topic list is hardcoded in the UI.
- */
-export function useTopics() {
+/** Loading, empty inventory and a failed connection are distinct user-facing states. */
+export function useTopicCatalog() {
   const [topics, setTopics] = useState<PublicTopic[] | null>(null);
-
+  const [error, setError] = useState<string | null>(null);
+  const [revision, setRevision] = useState(0);
+  const retry = useCallback(() => {
+    setError(null);
+    setTopics(null);
+    setRevision((value) => value + 1);
+  }, []);
   useEffect(() => {
-    let active = true;
-    fetch("/api/topics")
-      .then((response) => (response.ok ? response.json() : null))
+    const controller = new AbortController();
+    fetch("/api/topics", { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error("unavailable");
+        return response.json();
+      })
       .then((body) => {
-        if (active) setTopics((body?.topics ?? []) as PublicTopic[]);
+        if (!controller.signal.aborted) setTopics(body.topics ?? []);
       })
       .catch(() => {
-        if (active) setTopics([]);
+        if (!controller.signal.aborted)
+          setError("We couldn’t load the topics. Try that connection again.");
       });
-    return () => {
-      active = false;
-    };
-  }, []);
-
-  return topics;
+    return () => controller.abort();
+  }, [revision]);
+  return { topics, error, retry };
+}
+export function useTopics() {
+  return useTopicCatalog().topics;
 }

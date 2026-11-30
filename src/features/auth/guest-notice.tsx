@@ -24,7 +24,7 @@ export function GuestNotice() {
         className="border-danger/40 bg-danger-soft text-danger mb-4 rounded-[var(--radius-control)] border px-3 py-2 text-sm"
         role="alert"
       >
-        Could not start a session: {session.message}. Playing without saved progress.
+        {session.message}. Your quiz can start once the connection is restored.
       </p>
     );
   }
@@ -33,7 +33,7 @@ export function GuestNotice() {
     <p className="text-muted-foreground mb-4 inline-flex items-center gap-2 text-sm">
       <UserRound className="size-4" aria-hidden="true" />
       {session.isAnonymous
-        ? "Playing as a guest. Your results stay in this browser. Clearing site data or signing out loses them."
+        ? "Guest mode · Keep using this browser to return to your progress. Create an account to keep it across devices."
         : "Signed in."}
     </p>
   );

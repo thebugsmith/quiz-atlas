@@ -68,8 +68,8 @@ type Phase =
   | { name: "quitting" };
 
 /**
- * Moves on shortly after feedback appears, so a player can read the explanation
- * without hunting for a button. Mounted once per feedback, so the timer runs once.
+ * Time Rush alone advances automatically. Other modes keep feedback visible until
+ * the player chooses Next, including the final question.
  */
 function AutoAdvance({ delayMs, onAdvance }: { delayMs: number; onAdvance: () => void }) {
   useEffect(() => {
@@ -101,6 +101,10 @@ export function GameScreen({ attemptId }: { attemptId: string }) {
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmExit, setConfirmExit] = useState(false);
+  const exitDialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    if (confirmExit) exitDialog.current?.showModal();
+  }, [confirmExit]);
   // Time Rush: the deadline comes from the server, and only the server decides
   // whether an answer was in time. The browser clock is used for display only.
   const [remainingMs, setRemainingMs] = useState<number | null>(null);
@@ -180,12 +184,12 @@ export function GameScreen({ attemptId }: { attemptId: string }) {
     if (remainingMs === null) return;
     if (remainingMs <= 0) return;
 
-    const startedAt = Date.now();
+    const startedAt = performance.now();
     const initial = remainingMs;
     const timer = setInterval(() => {
       // Count down from the server deadline using elapsed monotonic time, so a
       // system clock jump does not change what the player sees.
-      const elapsed = Date.now() - startedAt;
+      const elapsed = performance.now() - startedAt;
       setRemainingMs(Math.max(0, initial - elapsed));
     }, 250);
 
@@ -302,10 +306,7 @@ export function GameScreen({ attemptId }: { attemptId: string }) {
         else playWrong();
       }
 
-      // Survival ends on the last life: show the outcome, then the result.
-      if (body.finished || body.lives_left === 0) {
-        window.setTimeout(() => router.replace(`/results/${attemptId}`), 1400);
-      }
+      // Keep the final explanation visible until the player continues.
     } catch {
       setNotice("Could not reach the server. Your answer was not submitted.");
     } finally {
@@ -325,7 +326,7 @@ export function GameScreen({ attemptId }: { attemptId: string }) {
     if (seconds === 0) liveRef.current.textContent = "Time is up";
   }, [remainingMs]);
 
-  // Keyboard play: 1–4 answer the question, ignored while typing in a field.
+  // Keyboard play: 1–4 select; Enter confirms. Time Rush submits immediately.
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       const target = event.target as HTMLElement | null;
@@ -334,8 +335,13 @@ export function GameScreen({ attemptId }: { attemptId: string }) {
         return;
       }
       if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (phase.name !== "question") return;
+      if (phase.name !== "question" || confirmExit) return;
 
+      if (event.key === "Enter" && selected !== null && tag !== "BUTTON" && tag !== "A") {
+        event.preventDefault();
+        submitRef.current("answer", selected);
+        return;
+      }
       const digit = Number(event.key);
       if (!Number.isInteger(digit) || digit < 1 || digit > 4) return;
       const option = phase.question.options[digit - 1];
@@ -343,12 +349,12 @@ export function GameScreen({ attemptId }: { attemptId: string }) {
 
       event.preventDefault();
       setSelected(option.id);
-      submitRef.current("answer", option.id);
+      if (phase.attempt.mode === "time_rush") submitRef.current("answer", option.id);
     }
 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [phase]);
+  }, [phase, selected, confirmExit]);
 
   useEffect(() => {
     submitRef.current = submit;
@@ -554,7 +560,7 @@ export function GameScreen({ attemptId }: { attemptId: string }) {
   const position = question.position ?? 0;
 
   return (
-    <div className="mx-auto w-full max-w-[760px] px-4 pt-4 pb-28 sm:pb-8">
+    <div className="quiz-stage mx-auto w-full max-w-[860px] px-4 pb-44 sm:pb-12">
       <header className="mb-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <Link href="/" className="inline-flex items-center gap-2 text-sm font-semibold">
           <span className="bg-primary text-primary-foreground inline-flex size-7 items-center justify-center rounded-lg">
@@ -635,7 +641,7 @@ export function GameScreen({ attemptId }: { attemptId: string }) {
         </div>
       </div>
 
-      <article>
+      <article className="question-sheet">
         {question.stem ? (
           <p className="text-muted-foreground mb-3 text-[15px] leading-relaxed">{question.stem}</p>
         ) : null}
@@ -680,7 +686,7 @@ export function GameScreen({ attemptId }: { attemptId: string }) {
                 <li key={option.id}>
                   <label
                     className={cn(
-                      "flex cursor-pointer items-start gap-3 rounded-[var(--radius-control)] border p-4 transition-colors",
+                      "answer-option flex cursor-pointer items-start gap-3 rounded-[var(--radius-control)] border p-4 transition-colors",
                       isCorrect
                         ? "border-success bg-success-soft"
                         : isWrongPick
@@ -698,7 +704,7 @@ export function GameScreen({ attemptId }: { attemptId: string }) {
                       checked={isSelected}
                       onChange={() => {
                         setSelected(option.id);
-                        void submit("answer", option.id);
+                        if (attempt.mode === "time_rush") void submit("answer", option.id);
                       }}
                       disabled={pending || answered}
                       className="sr-only"
@@ -734,18 +740,7 @@ export function GameScreen({ attemptId }: { attemptId: string }) {
 
         {answered ? (
           <>
-            <AutoAdvance
-              delayMs={
-                attempt.mode === "daily"
-                  ? 900
-                  : attempt.mode === "time_rush"
-                    ? 1200
-                    : phase.feedback.explanation
-                      ? 6000
-                      : 3500
-              }
-              onAdvance={next}
-            />
+            {attempt.mode === "time_rush" ? <AutoAdvance delayMs={1200} onAdvance={next} /> : null}
             <div
               className={cn(
                 "mt-5 rounded-[var(--radius-card)] border p-4",
@@ -812,14 +807,27 @@ export function GameScreen({ attemptId }: { attemptId: string }) {
       <div className="border-border bg-background/95 fixed inset-x-0 bottom-0 border-t p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] backdrop-blur sm:static sm:mt-6 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
         {answered ? (
           <Button className="w-full sm:w-auto" size="lg" onClick={next} disabled={pending}>
-            {pending ? "Loading…" : "Next now"}
+            {pending
+              ? "Loading…"
+              : position === question.total || attempt.lives === 0
+                ? "See results"
+                : "Next question"}
           </Button>
         ) : (
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="flex flex-wrap items-center gap-2">
+            {attempt.mode !== "time_rush" ? (
+              <Button
+                size="lg"
+                onClick={() => submit("answer")}
+                disabled={pending || selected === null}
+              >
+                {pending ? "Checking…" : "Check answer"}
+              </Button>
+            ) : null}
             <Button
               variant="quiet"
               size="lg"
-              className="w-full sm:w-auto"
+              className="sm:w-auto"
               onClick={() => submit("skip")}
               disabled={pending}
             >
@@ -829,7 +837,7 @@ export function GameScreen({ attemptId }: { attemptId: string }) {
               <Button
                 variant="secondary"
                 size="lg"
-                className="w-full sm:w-auto"
+                className="sm:w-auto"
                 onClick={() => submit("reveal")}
                 disabled={pending}
               >
@@ -838,16 +846,19 @@ export function GameScreen({ attemptId }: { attemptId: string }) {
               </Button>
             ) : null}
             <p className="text-muted-foreground text-center text-xs sm:text-left">
-              Pick an answer to submit it.
+              {attempt.mode === "time_rush"
+                ? "Pick an answer to submit · keys 1–4"
+                : "Choose with 1–4. Press Enter to check."}
             </p>
           </div>
         )}
       </div>
 
       {confirmExit ? (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          role="dialog"
+        <dialog
+          ref={exitDialog}
+          onCancel={() => setConfirmExit(false)}
+          className="text-foreground m-auto max-w-[calc(100%-2rem)] rounded-[var(--radius-card)] bg-transparent p-0 backdrop:bg-black/50"
           aria-modal="true"
           aria-labelledby="exit-title"
         >
@@ -868,7 +879,7 @@ export function GameScreen({ attemptId }: { attemptId: string }) {
               </Button>
             </div>
           </div>
-        </div>
+        </dialog>
       ) : null}
     </div>
   );

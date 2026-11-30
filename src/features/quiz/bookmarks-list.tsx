@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useGuestSession } from "@/features/auth/guest-session";
 import Link from "next/link";
 import { BookmarkX } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -15,11 +16,13 @@ type Bookmark = {
 };
 
 export function BookmarksList() {
+  const session = useGuestSession();
   const [items, setItems] = useState<Bookmark[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
+    if (session.status !== "ready") return;
     let cancelled = false;
     fetch("/api/bookmarks", { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : Promise.reject()))
@@ -32,7 +35,7 @@ export function BookmarksList() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [session.status]);
 
   async function remove(questionId: string) {
     setBusy(questionId);
@@ -49,10 +52,10 @@ export function BookmarksList() {
     }
   }
 
-  if (error) {
+  if (error || session.status === "error") {
     return (
       <p className="text-danger text-sm" role="alert">
-        {error}
+        {error ?? (session.status === "error" ? session.message : "")}
       </p>
     );
   }

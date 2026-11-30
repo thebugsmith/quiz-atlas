@@ -18,13 +18,14 @@ async function startClassic(page: Page, count = 5) {
 }
 
 /** The feedback panel is the only place this text appears (the guest notice is not it). */
-const feedback = /Correct · \+|Incorrect — the answer was|Skipped — no points|Answer saved/;
+const feedback = /Correct · \+|Incorrect, the answer\s+was|Skipped, no points|Answer saved/;
 
 async function answerWithPointer(page: Page, index: number) {
   await page
     .locator("article fieldset label")
     .nth(index % 4)
     .click();
+  await page.getByRole("button", { name: "Check answer", exact: true }).click();
   await expect(page.getByText(feedback)).toBeVisible({ timeout: 15_000 });
 }
 
@@ -40,7 +41,7 @@ test("guest plays a Classic run and sees the review", async ({ page }) => {
 
   for (let index = 0; index < 5; index += 1) {
     await answerWithPointer(page, index);
-    const next = page.getByRole("button", { name: "Next now" });
+    const next = page.getByRole("button", { name: /Next question|See results/ });
     if (await next.isVisible().catch(() => false)) await next.click();
   }
 
@@ -50,11 +51,13 @@ test("guest plays a Classic run and sees the review", async ({ page }) => {
   expect(page.url()).toContain(attemptId);
 });
 
-test("1–4 answer the question from the keyboard", async ({ page }) => {
+test("1–4 select an answer and Enter confirms it", async ({ page }) => {
   await startClassic(page);
   // Hydration must be complete before a real key event can be handled.
   await expect(page.getByRole("button", { name: "Exit" })).toBeEnabled();
   await page.keyboard.press("2");
+  await expect(page.getByRole("radio").nth(1)).toBeChecked();
+  await page.keyboard.press("Enter");
   await expect(page.getByText(feedback)).toBeVisible({ timeout: 15_000 });
 });
 
@@ -76,7 +79,7 @@ test("Practice reveals an answer without scoring it", async ({ page }) => {
   await page.waitForURL(/\/quiz\//, { timeout: 20_000 });
 
   await page.getByRole("button", { name: /Reveal answer/ }).click();
-  await expect(page.getByText("Answer revealed — no points")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText("Answer revealed, no points")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText(/0 pts/)).toBeVisible();
 });
 
@@ -104,6 +107,7 @@ test("the daily challenge withholds correctness until the window closes", async 
 
   await page.waitForURL(/\/quiz\//, { timeout: 20_000 });
   await page.locator("article fieldset label").first().click();
+  await page.getByRole("button", { name: "Check answer", exact: true }).click();
   await expect(page.getByText("Answer saved")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText(/Correct ·|Incorrect — the answer was/)).toHaveCount(0);
 });
@@ -111,7 +115,7 @@ test("the daily challenge withholds correctness until the window closes", async 
 test("two identical submissions consume one answer", async ({ page }) => {
   const attemptId = await startClassic(page);
   await page
-    .getByRole("button", { name: "Next now" })
+    .getByRole("button", { name: /Next question|See results/ })
     .isVisible()
     .catch(() => false);
 
