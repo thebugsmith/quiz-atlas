@@ -10,16 +10,5 @@
 [build.environment]
   NODE_VERSION = "22"
 
-# The app sets no framing or sniffing headers of its own.
-#
-# The policy is deliberately narrow: `frame-ancestors` stops the quiz being framed by another
-# site (clickjacking a guest into answering for an attacker's screenshot), and `object-src`/
-# `base-uri` cost nothing. No `script-src` here — Next ships an inline theme script, and a
-# wrong directive would blank the page; that needs a nonce wired through the app first.
-[[headers]]
-  for = "/*"
-  [headers.values]
-    X-Content-Type-Options = "nosniff"
-    Referrer-Policy = "strict-origin-when-cross-origin"
-    X-Frame-Options = "DENY"
-    Content-Security-Policy = "frame-ancestors 'none'; base-uri 'self'; object-src 'none'"
+# Security headers are set in `next.config.ts`: a `[[headers]]` table here only decorates
+# files Netlify serves itself, and every page on this site is a function response.
