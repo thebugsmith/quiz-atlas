@@ -335,10 +335,12 @@ export function SetupShell({
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setSelected(tickableTopics.map((topic) => topic.slug))}
-                    disabled={allTicked}
-                    title="Tick every topic for one mixed round"
-                    className="text-primary disabled:text-muted-foreground text-sm font-medium hover:underline disabled:no-underline"
+                    onClick={() =>
+                      setSelected(allTicked ? [] : tickableTopics.map((topic) => topic.slug))
+                    }
+                    aria-pressed={allTicked}
+                    title={allTicked ? "Clear every topic" : "Tick every topic for one mixed round"}
+                    className="text-primary text-sm font-medium hover:underline"
                   >
                     Mix all topics
                   </button>
