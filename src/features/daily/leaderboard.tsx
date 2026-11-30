@@ -85,7 +85,7 @@ export function DailyLeaderboard() {
   const isToday = date === istToday();
 
   return (
-    <div className="space-y-5">
+    <div className="max-w-2xl space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <label htmlFor="board-date" className="mb-1 block text-sm font-medium">
@@ -140,66 +140,70 @@ export function DailyLeaderboard() {
 
       {board && board.exists && board.rows.length > 0 ? (
         <>
-          <table className="w-full border-collapse text-sm">
-            <caption className="sr-only">
-              Daily leaderboard for {board.date}: rank, player and score
-            </caption>
-            <thead>
-              <tr className="text-muted-foreground border-border border-b text-left text-xs tracking-wide uppercase">
-                <th scope="col" className="w-16 py-2 pr-3 font-medium">
-                  Rank
-                </th>
-                <th scope="col" className="py-2 pr-3 font-medium">
-                  Player
-                </th>
-                <th scope="col" className="py-2 text-right font-medium">
-                  Score
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {board.rows.map((row, index) => {
-                const trophy = TROPHIES[row.rank];
-                return (
-                  <tr
-                    key={`${row.rank}-${index}`}
-                    className={
-                      row.is_self
-                        ? "bg-primary-soft border-border border-b last:border-0"
-                        : "border-border border-b last:border-0"
-                    }
-                  >
-                    <td className="py-3 pr-3 tabular-nums">
-                      <span className={trophy ? "font-semibold" : ""}>{row.rank}</span>
-                    </td>
-                    <td className="py-3 pr-3">
-                      <span className="flex items-center gap-2">
-                        {trophy ? (
-                          <Trophy
-                            className={`size-4 shrink-0 ${trophy.className}`}
-                            aria-hidden="true"
-                          />
-                        ) : null}
-                        <span className="font-medium">
-                          {row.display_name ?? (
-                            <span className="text-muted-foreground">Hidden player</span>
-                          )}
+          <div className="border-border bg-surface overflow-hidden rounded-[var(--radius-card)] border">
+            <table className="w-full border-collapse text-sm">
+              <caption className="sr-only">
+                Daily leaderboard for {board.date}: rank, player and score
+              </caption>
+              <thead>
+                <tr className="text-muted-foreground bg-surface-muted text-left text-xs tracking-wide uppercase">
+                  <th scope="col" className="w-16 px-4 py-2.5 text-center font-medium">
+                    Rank
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 font-medium">
+                    Player
+                  </th>
+                  <th scope="col" className="px-4 py-2.5 text-right font-medium">
+                    Score
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {board.rows.map((row, index) => {
+                  const trophy = TROPHIES[row.rank];
+                  return (
+                    <tr
+                      key={`${row.rank}-${index}`}
+                      className={
+                        row.is_self
+                          ? "bg-primary-soft border-border border-t"
+                          : "border-border border-t"
+                      }
+                    >
+                      <td className="px-4 py-3 text-center tabular-nums">
+                        <span className={trophy ? "font-semibold" : ""}>{row.rank}</span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="flex items-center gap-2">
+                          {trophy ? (
+                            <Trophy
+                              className={`size-4 shrink-0 ${trophy.className}`}
+                              aria-hidden="true"
+                            />
+                          ) : null}
+                          <span className="font-medium">
+                            {row.display_name ?? (
+                              <span className="text-muted-foreground">Hidden player</span>
+                            )}
+                          </span>
+                          {row.is_self ? (
+                            <span className="text-muted-foreground text-xs">(you)</span>
+                          ) : null}
                         </span>
-                        {row.is_self ? (
-                          <span className="text-muted-foreground text-xs">(you)</span>
-                        ) : null}
-                      </span>
-                      <span className="text-muted-foreground mt-0.5 block text-xs">
-                        {row.correct_count}/{row.question_count} correct
-                      </span>
-                      {trophy ? <span className="sr-only">{trophy.label} trophy</span> : null}
-                    </td>
-                    <td className="py-3 text-right font-semibold tabular-nums">{row.score}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                        <span className="text-muted-foreground mt-0.5 block text-xs">
+                          {row.correct_count}/{row.question_count} correct
+                        </span>
+                        {trophy ? <span className="sr-only">{trophy.label} trophy</span> : null}
+                      </td>
+                      <td className="px-4 py-3 text-right font-semibold tabular-nums">
+                        {row.score}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
           {lastPage > 1 ? (
             <div className="flex items-center justify-between gap-3">
