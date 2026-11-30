@@ -85,7 +85,7 @@ export function DailyLeaderboard() {
   const isToday = date === istToday();
 
   return (
-    <div className="max-w-2xl space-y-5">
+    <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <label htmlFor="board-date" className="mb-1 block text-sm font-medium">

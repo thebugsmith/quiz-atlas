@@ -3,17 +3,17 @@ import { Suspense } from "react";
 import { Container } from "@/components/ui/container";
 import { DailyLeaderboard } from "@/features/daily/leaderboard";
 
-// The board depends on the current UTC day, so it is rendered per request.
+// The board depends on the current IST day, so it is rendered per request.
 export const instant = false;
 
 export const metadata: Metadata = {
   title: "Daily leaderboard",
-  description: "Ranked results for each daily challenge.",
+  description: "Today's standings for the daily challenge, with a gold, silver and bronze place.",
 };
 
 export default function DailyLeaderboardPage() {
   return (
-    <Container>
+    <Container width="narrow">
       <header className="page-heading">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Daily leaderboard</h1>
         <p className="text-muted-foreground mt-1.5 max-w-prose text-[15px]">
