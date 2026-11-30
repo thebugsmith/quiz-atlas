@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Bookmark, Check, Compass, Eye, LogOut, X } from "lucide-react";
+import { ArrowLeft, Bookmark, Check, ChevronsRight, Compass, Eye, LogOut, X } from "lucide-react";
 import { ReportQuestion } from "@/features/quiz/report-question";
 import { playCorrect, playWrong } from "@/components/a11y/sound";
 import {
@@ -16,6 +16,12 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { MatchLists, type MatchBlock } from "@/components/ui/match-lists";
+import {
+  getFastForwardServerSnapshot,
+  getFastForwardSnapshot,
+  setFastForwardEnabled,
+  subscribeFastForward,
+} from "./fast-forward";
 
 type Option = { id: number; text: string };
 
@@ -68,8 +74,9 @@ type Phase =
   | { name: "quitting" };
 
 /**
- * Time Rush alone advances automatically. Other modes keep feedback visible until
- * the player chooses Next, including the final question.
+ * Time Rush always advances automatically. Other modes do it only when fast forward is on,
+ * and never on the last question: that explanation stays until the player asks for the
+ * results.
  */
 function AutoAdvance({ delayMs, onAdvance }: { delayMs: number; onAdvance: () => void }) {
   useEffect(() => {
@@ -112,6 +119,11 @@ export function GameScreen({ attemptId }: { attemptId: string }) {
   // Screen readers get thresholds, not a per-second tick.
   const lastThreshold = useRef<number | null>(null);
   const soundOn = useSyncExternalStore(subscribeSound, getSoundSnapshot, getSoundServerSnapshot);
+  const fastForward = useSyncExternalStore(
+    subscribeFastForward,
+    getFastForwardSnapshot,
+    getFastForwardServerSnapshot,
+  );
   const promptRef = useRef<HTMLHeadingElement | null>(null);
   const liveRef = useRef<HTMLParagraphElement | null>(null);
   const submitRef = useRef<(action: "answer" | "skip" | "reveal", optionId?: number) => void>(
@@ -349,12 +361,14 @@ export function GameScreen({ attemptId }: { attemptId: string }) {
 
       event.preventDefault();
       setSelected(option.id);
-      if (phase.attempt.mode === "time_rush") submitRef.current("answer", option.id);
+      if (phase.attempt.mode === "time_rush" || fastForward) {
+        submitRef.current("answer", option.id);
+      }
     }
 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [phase, selected, confirmExit]);
+  }, [phase, selected, confirmExit, fastForward]);
 
   useEffect(() => {
     submitRef.current = submit;
@@ -600,6 +614,27 @@ export function GameScreen({ attemptId }: { attemptId: string }) {
             </Badge>
           ) : null}
           {attempt.mode === "daily" ? null : <Badge>{attempt.score} pts</Badge>}
+          {attempt.mode === "time_rush" ? null : (
+            <Button
+              variant="quiet"
+              size="sm"
+              aria-pressed={fastForward}
+              onClick={() => setFastForwardEnabled(!fastForward)}
+              title={
+                fastForward
+                  ? "Fast forward is on: an answer submits and moves on by itself"
+                  : "Fast forward is off: choose an answer, then press Check answer"
+              }
+              className={
+                fastForward ? "bg-primary-soft text-primary hover:text-primary" : undefined
+              }
+            >
+              <ChevronsRight className="size-4" aria-hidden="true" />
+              <span className="sr-only">
+                {fastForward ? "Turn fast forward off" : "Turn fast forward on"}
+              </span>
+            </Button>
+          )}
           <Button
             variant="quiet"
             size="sm"
@@ -704,7 +739,9 @@ export function GameScreen({ attemptId }: { attemptId: string }) {
                       checked={isSelected}
                       onChange={() => {
                         setSelected(option.id);
-                        if (attempt.mode === "time_rush") void submit("answer", option.id);
+                        if (attempt.mode === "time_rush" || fastForward) {
+                          void submit("answer", option.id);
+                        }
                       }}
                       disabled={pending || answered}
                       className="sr-only"
@@ -740,7 +777,9 @@ export function GameScreen({ attemptId }: { attemptId: string }) {
 
         {answered ? (
           <>
-            {attempt.mode === "time_rush" ? <AutoAdvance delayMs={1200} onAdvance={next} /> : null}
+            {attempt.mode === "time_rush" || (fastForward && position < question.total) ? (
+              <AutoAdvance delayMs={attempt.mode === "time_rush" ? 1200 : 900} onAdvance={next} />
+            ) : null}
             <div
               className={cn(
                 "mt-5 rounded-[var(--radius-card)] border p-4",

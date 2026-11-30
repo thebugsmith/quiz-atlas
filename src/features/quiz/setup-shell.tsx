@@ -176,7 +176,12 @@ export function SetupShell({
     };
   }, [session.status]);
 
-  const allSelected = selected.length === 0;
+  // Two picks mean the same pool: nothing ticked (a mixed round) and everything ticked
+  // (what "Mix all topics" writes). The request and the shareable URL stay short for both.
+  const tickableTopics = (topics ?? []).filter((topic) => topic.available > 0);
+  const allTicked =
+    tickableTopics.length > 0 && tickableTopics.every((topic) => selected.includes(topic.slug));
+  const allSelected = selected.length === 0 || allTicked;
   const selectedNames = allSelected
     ? "All topics"
     : (topics ?? [])
@@ -211,7 +216,7 @@ export function SetupShell({
   useEffect(() => {
     if (quick) return;
     const query = buildSetupQuery({
-      topics: selected,
+      topics: allSelected ? [] : selected,
       difficulty,
       count: countValid ? effectiveCount : 10,
       mode: mode === "daily" ? "classic" : mode,
@@ -219,7 +224,18 @@ export function SetupShell({
       source,
     });
     window.history.replaceState(null, "", `/play${query}`);
-  }, [quick, locked, selected, difficulty, countValid, effectiveCount, mode, source, duration]);
+  }, [
+    quick,
+    locked,
+    selected,
+    allSelected,
+    difficulty,
+    countValid,
+    effectiveCount,
+    mode,
+    source,
+    duration,
+  ]);
 
   useEffect(() => {
     createKey.current = null;
@@ -319,8 +335,9 @@ export function SetupShell({
                 ) : (
                   <button
                     type="button"
-                    onClick={() => setSelected([])}
-                    disabled={allSelected}
+                    onClick={() => setSelected(tickableTopics.map((topic) => topic.slug))}
+                    disabled={allTicked}
+                    title="Tick every topic for one mixed round"
                     className="text-primary disabled:text-muted-foreground text-sm font-medium hover:underline disabled:no-underline"
                   >
                     Mix all topics
