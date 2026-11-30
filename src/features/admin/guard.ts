@@ -7,8 +7,9 @@ export type AdminRole = "admin" | "editor";
 export type AdminActor = { id: string; role: AdminRole };
 
 /**
- * Every admin route re-checks the role here. The database functions check it again,
- * so a stale route or a direct PostgREST call still cannot write content.
+ * Every admin route re-checks the role here. The database functions take the actor as an
+ * argument, so they cannot verify it themselves — they are service-role only, which is why
+ * a direct PostgREST call from a browser cannot reach them at all.
  */
 export async function requireAdmin(): Promise<AdminActor | NextResponse> {
   const user = await getVerifiedUser();

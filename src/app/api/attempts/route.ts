@@ -1,6 +1,7 @@
 import { getServiceClient } from "@/server/supabase";
 import { resumableAttempts } from "@/features/quiz/resume-policy";
 import { createAttemptSchema } from "@/features/quiz/request-schemas";
+import { consume, LIMITS } from "@/features/ops/limits";
 import {
   gameJson,
   mapDatabaseError,
@@ -27,6 +28,14 @@ export async function POST(request: Request) {
   }
 
   const { mode, source, topics, difficulty, count, durationSeconds, idempotencyKey } = parsed.data;
+  const budget = await consume(
+    `attempt:${user.id}`,
+    LIMITS.attemptCreate.limit,
+    LIMITS.attemptCreate.window,
+  );
+  if (!budget.allowed) {
+    return gameJson({ error: "rate_limited", resetAt: budget.resetAt }, 429);
+  }
 
   if (mode === "practice") {
     const practice = await rpc<{

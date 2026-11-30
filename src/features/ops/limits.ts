@@ -37,4 +37,14 @@ export const LIMITS = {
   examSave: { limit: 600, window: 60 },
   /** Opening a paper is not an attack surface; the margin covers rapid back-and-forth. */
   examCreate: { limit: 40, window: 3600 },
+  /** Creating a round freezes a question set; a person restarts a few times, not hundreds. */
+  attemptCreate: { limit: 30, window: 3600 },
+  /** Bookmark toggles are single writes; a real player taps a handful per minute. */
+  bookmark: { limit: 120, window: 60 },
+  /** Study-room tools (cursor, marks, notes, checks) autosave, so they share answers' headroom. */
+  examTool: { limit: 600, window: 60 },
+  /** The export walks every attempt this account owns; it is a download, not a poll. */
+  export: { limit: 5, window: 3600 },
+  /** A display name changes rarely; a loop is a bug or an abuse, not a habit. */
+  profile: { limit: 20, window: 3600 },
 } as const;

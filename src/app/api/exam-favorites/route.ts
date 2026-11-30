@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getVerifiedUser } from "@/lib/supabase/server";
 import { gameJson, mapDatabaseError, rpc, unauthenticated } from "@/features/quiz/api-helpers";
+import { consume, LIMITS } from "@/features/ops/limits";
 
 /** Favorites are private to the signed-in player; guests have nowhere to keep them. */
 export async function GET() {
@@ -18,6 +19,14 @@ const body = z.object({ paper: z.string().min(1).max(120), favorite: z.boolean()
 export async function POST(request: Request) {
   const user = await getVerifiedUser();
   if (!user) return unauthenticated();
+  const budget = await consume(
+    `favorite:${user.id}`,
+    LIMITS.bookmark.limit,
+    LIMITS.bookmark.window,
+  );
+  if (!budget.allowed) {
+    return gameJson({ error: "rate_limited", resetAt: budget.resetAt }, 429);
+  }
 
   const parsed = body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return gameJson({ error: "invalid_request" }, 400);

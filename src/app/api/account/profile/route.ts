@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { gameJson, requireUser, rpc, unauthenticated } from "@/features/quiz/api-helpers";
+import { consume, LIMITS } from "@/features/ops/limits";
 
 export async function GET() {
   const user = await requireUser();
@@ -22,6 +23,10 @@ export async function POST(request: Request) {
   const user = await requireUser();
   if (!user) return unauthenticated();
   if (user.isAnonymous) return gameJson({ error: "sign_in_required" }, 403);
+  const budget = await consume(`profile:${user.id}`, LIMITS.profile.limit, LIMITS.profile.window);
+  if (!budget.allowed) {
+    return gameJson({ error: "rate_limited", resetAt: budget.resetAt }, 429);
+  }
 
   const parsed = schema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return gameJson({ error: "invalid_request" }, 400);

@@ -1,11 +1,16 @@
 import { cursorPatch } from "@/features/exam/request-schemas";
 import { examError } from "@/features/exam/api";
 import { gameJson, requireUser, rpc, unauthenticated } from "@/features/quiz/api-helpers";
+import { consume, LIMITS } from "@/features/ops/limits";
 
 /** Position and language: preferences, written without touching any response. */
 export async function PATCH(request: Request, ctx: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
   if (!user) return unauthenticated();
+  const budget = await consume(`exam:${user.id}`, LIMITS.examTool.limit, LIMITS.examTool.window);
+  if (!budget.allowed) {
+    return gameJson({ error: "rate_limited", resetAt: budget.resetAt }, 429);
+  }
 
   const parsed = cursorPatch.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return gameJson({ error: "invalid_request" }, 400);
