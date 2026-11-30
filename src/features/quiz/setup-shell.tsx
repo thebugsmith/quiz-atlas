@@ -271,8 +271,15 @@ export function SetupShell({
 
       if (!response.ok || !body?.attempt_id) {
         if (body?.error === "insufficient_inventory") {
+          // An empty pool is only ever "nothing saved yet" for the practice sources; for a
+          // topic round it means the filters were too narrow, which the count answers.
+          const none = !body.available;
           setStartError(
-            `Only ${body.available} question${body.available === 1 ? "" : "s"} match that setup.`,
+            none && practising && source === "bookmarks"
+              ? "No saved questions yet. Bookmark one during a quiz and it will show up here."
+              : none && practising && source === "missed"
+                ? "No wrong answers to revisit yet. Finish a quiz first."
+                : `Only ${body.available} question${body.available === 1 ? "" : "s"} match that setup.`,
           );
         } else if (body?.error === "unauthenticated") {
           setStartError("Your session expired. Reload the page to start a new one.");
