@@ -18,14 +18,9 @@ const nextConfig: NextConfig = {
   // The floating dev badge overlaps the phone bottom navigation; the terminal
   // already reports compile errors.
   devIndicators: false,
-  turbopack: {
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
-      },
-    },
-  },
+  // Tailwind is wired through postcss.config.mjs so every build pipeline applies it. A
+  // `turbopack.rules` loader here only exists in Turbopack builds, and the host that builds
+  // for production does not use Turbopack.
 };
 
 export default nextConfig;
